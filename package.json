@@ -1,0 +1,1 @@
+{"name":"marvel-kallanum-policeum","version":"1.0.0","scripts":{"start":"node server.js","test":"node test.js"},"dependencies":{"ws":"^8.18.0"}}

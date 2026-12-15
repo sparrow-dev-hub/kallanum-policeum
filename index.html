@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marvel: Kallanum Policeum</title>
+<style>
+:root{--bg:#10131c;--card:#1b2030;--fg:#eef1f8;--mut:#8f98b3;--acc:#e23636;--ok:#3ccf91}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:520px;margin:auto;padding:14px}h1{font-size:24px;text-align:center;margin:10px 0}h2{font-size:17px;margin:14px 0 6px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+button,input{font:inherit;border-radius:10px;border:0;padding:12px;width:100%;margin:4px 0}
+button{background:var(--acc);color:#fff;font-weight:600}button.alt{background:#2a3149}button:disabled{opacity:.4}
+input{background:#0d1018;color:var(--fg);border:1px solid #2a3149}
+.row{display:flex;gap:8px}.row>*{flex:1}.mut{color:var(--mut);font-size:14px}.big{font-size:22px;font-weight:700}
+.pl{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2a3149}.pl:last-child{border:0}
+.pl.sel{background:#2a3149;border-radius:8px;padding:8px}.clue{border-left:3px solid var(--ok);padding:4px 8px;margin:6px 0}
+#feed{max-height:180px;overflow:auto;font-size:14px}.pill{background:#2a3149;border-radius:99px;padding:2px 10px;font-size:13px}
+</style></head><body><div id="app"></div><script>
+const $=document.getElementById('app'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ws,S=null,sel=null,toast='',tab='game',err='';
+function conn(cb){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>{const t=localStorage.getItem('kp_token');if(cb)cb();else if(t)send({t:'resume',token:t})};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='session')localStorage.setItem('kp_token',m.token);
+  else if(m.t==='error'){err=m.m;if(!S)localStorage.removeItem('kp_token');draw()}
+  else if(m.t==='state'){S=m;err='';if(S.phase!=='round')sel=null;draw()}};
+ ws.onclose=()=>setTimeout(()=>conn(),1500)}
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+const val=id=>(document.getElementById(id)||{}).value||'';
+const E=()=>err?`<div class="card" style="background:#5a1f1f">${esc(err)}</div>`:'';
+function players(sel_,click){return S.players.map(p=>`<div class="pl ${sel_===p.id?'sel':''}" ${click&&p.id!==S.me?`onclick="pick('${p.id}')"`:''}><span>${esc(p.name)}${p.id===S.me?' (you)':''}${p.online?'':' ⚪'}</span><span>${S.phase==='lobby'?(p.ready?'✅ Ready':'…'):p.score}</span></div>`).join('')}
+function pick(id){sel=sel===id?null:id;draw()}
+function board(){return`<div class="card"><h2>🏆 Leaderboard</h2>${[...S.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<div class="pl"><span>${i+1}. ${esc(p.name)}</span><b>${p.score}</b></div>`).join('')}</div>`}
+function draw(){
+ if(!S){$.innerHTML=`<h1>🦸 Marvel: Kallanum Policeum</h1>${E()}<div class="card"><input id="n" placeholder="Your name" maxlength="16"><button onclick="send({t:'create',name:val('n')})">Create room</button>
+ <input id="c" placeholder="Room code" inputmode="numeric"><button class="alt" onclick="send({t:'join',name:val('n'),code:val('c')})">Join room</button></div>
+ <div class="card mut"><b>How to play:</b> 5–20 players each get a secret Marvel character. Captain America (investigator) must find Loki (hidden target) with one final guess. Everyone has one power per round. 10-round championship.</div>`;return}
+ const h=`<h1>Room ${S.code}</h1>${E()}`;
+ if(S.phase==='lobby'){const me=S.players.find(p=>p.id===S.me);
+  $.innerHTML=h+`<div class="card"><div class="mut">${S.players.length} players (min ${S.min}, max 20)</div>${players()}</div>
+  <button class="${me.ready?'alt':''}" onclick="send({t:'ready'})">${me.ready?'Not ready':'I am ready'}</button>
+  ${S.host?`<button onclick="send({t:'start'})">Start championship</button>`:'<div class="mut">Waiting for host…</div>'}${board()}`;return}
+ if(S.phase==='end'){const w=[...S.players].sort((a,b)=>b.score-a.score)[0];$.innerHTML=h+`<div class="card big">🏆 Winner: ${esc(w.name)}</div>${board()}`;return}
+ const hd=`<div class="row"><span class="pill">Round ${S.round}/${S.total}</span><span class="pill" style="text-align:center">${S.phase==='round'?'Discussion & powers':'Reveal'}</span></div>`;
+ const c=S.card,feed=S.feed.map(f=>`<div>${esc(f)}</div>`).join('');
+ const tabs=`<div class="row"><button class="alt" onclick="tab='game';draw()">Game</button><button class="alt" onclick="tab='board';draw()">Scores</button></div>`;
+ if(tab==='board'){$.innerHTML=h+hd+tabs+board();return}
+ if(S.phase==='reveal'){const R=S.result;
+  $.innerHTML=h+hd+tabs+`<div class="card big">${R.found?'✅ Loki was found!':'❌ Loki escaped!'}</div><div class="card">${R.cards.map(x=>`<div class="pl"><span>${esc(x.name)} — <b>${x.char}</b>${x.used?' ⚡':''}</span><span>+${x.pts}</span></div>`).join('')}</div>${board()}
+  ${S.host?`<button onclick="send({t:'next'})">Next round</button>`:'<div class="mut">Waiting for host…</div>'}`;return}
+ const isCA=c.name==='Captain America',canP=c.kind!=='passive'&&!c.used&&!(c.disabled&&c.name!=='Wolverine');
+ $.innerHTML=h+hd+tabs+`<div class="card"><div class="big">${esc(c.name)}</div><div class="mut">${esc(c.desc)}</div><p>${esc(c.objective)}</p>
+  <b>⚡ ${esc(c.power)}</b>${c.disabled?' <span class="pill">disabled</span>':''}<div class="mut">${esc(c.text)}</div>
+  <button ${canP&&(!c.needs||sel)?'':'disabled'} onclick="send({t:'power',target:sel})">${c.kind==='passive'?'Passive':c.used?'Power used':c.needs?(sel?'Use power on selected':'Select a target below'):'Use power'}</button></div>
+  ${S.clues.length?`<div class="card"><h2>🔒 Private info</h2>${S.clues.map(x=>`<div class="clue">${esc(x)}</div>`).join('')}</div>`:''}
+  <div class="card"><h2>Players ${c.needs||isCA?'<span class="mut">(tap to select)</span>':''}</h2>${players(sel,true)}</div>
+  ${isCA?`<button ${sel?'':'disabled'} onclick="if(confirm('Final guess — one chance only. Confirm?'))send({t:'guess',target:sel})">🔍 Final guess: ${sel?esc(S.players.find(p=>p.id===sel).name):'select a suspect'}</button>`:''}
+  <div class="card"><h2>Discussion</h2><div id="feed">${feed}</div><div class="row"><input id="m" placeholder="Message" maxlength="200" onkeydown="if(event.key==='Enter')say()"><button style="flex:0 0 80px" onclick="say()">Send</button></div></div>
+  ${S.host?`<button class="alt" onclick="if(confirm('Cancel this round (no score)?'))send({t:'cancel'})">Host: cancel round</button>`:''}`;
+ const f=document.getElementById('feed');if(f)f.scrollTop=f.scrollHeight}
+function say(){const t=val('m').trim();if(t){send({t:'chat',text:t});document.getElementById('m').value=''}}
+conn();draw();
+</script></body></html>
