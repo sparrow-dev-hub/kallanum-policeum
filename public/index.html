@@ -12,6 +12,8 @@ input{background:#0d1018;color:var(--fg);border:1px solid #2a3149}
 .pl{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2a3149}.pl:last-child{border:0}
 .pl.sel{background:#2a3149;border-radius:8px;padding:8px}.clue{border-left:3px solid var(--ok);padding:4px 8px;margin:6px 0}
 #feed{max-height:180px;overflow:auto;font-size:14px}.pill{background:#2a3149;border-radius:99px;padding:2px 10px;font-size:13px}
+.mc{border-radius:16px;overflow:hidden;color:#fff;margin:10px 0;box-shadow:0 4px 14px #0008}.mc .im{height:190px;display:flex;align-items:center;justify-content:center;font-size:84px;background-size:cover;background-position:top}
+.mc .bd{background:#0009;padding:12px}.mc .nm{font-size:22px;font-weight:800}.mini{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mini .mc{margin:0}.mini .im{height:90px;font-size:44px}.mini .nm{font-size:15px}
 </style></head><body><div id="app"></div><script>
 const $=document.getElementById('app'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ws,S=null,sel=null,toast='',tab='game',err='';
@@ -25,6 +27,12 @@ const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 const val=id=>(document.getElementById(id)||{}).value||'';
 const E=()=>err?`<div class="card" style="background:#5a1f1f">${esc(err)}</div>`:'';
 function players(sel_,click){return S.players.map(p=>`<div class="pl ${sel_===p.id?'sel':''}" ${click&&p.id!==S.me?`onclick="pick('${p.id}')"`:''}><span>${esc(p.name)}${p.id===S.me?' (you)':''}${p.online?'':' ⚪'}</span><span>${S.phase==='lobby'?(p.ready?'✅ Ready':'…'):p.score}</span></div>`).join('')}
+const CH={'Iron Man':['#b3201f','#e6a800','🤖'],'Scarlet Witch':['#8e0f2c','#d6336c','🔮'],'Doctor Strange':['#1c4e9d','#c9302c','🌀'],'Captain America':['#1b3a8a','#c0262d','⭐'],'Loki':['#14663d','#c9a227','🐍'],'Hulk':['#2e7d32','#6a1b9a','💪'],'Thor':['#37474f','#c62828','⚡'],'Spider-Man':['#c62828','#1565c0','🕷️'],'Thanos':['#6a1b9a','#c9a227','♾️'],'Black Panther':['#212121','#7e57c2','🐾'],'Deadpool':['#b71c1c','#212121','⚔️'],'Ultron':['#546e7a','#d32f2f','🦾'],'Black Widow':['#212121','#b71c1c','🕸️'],'Hawkeye':['#4a148c','#212121','🏹'],'Ant-Man':['#b71c1c','#37474f','🐜'],'Vision':['#c62828','#2e7d32','💎'],'Wolverine':['#f9a825','#1565c0','🐺'],'Magneto':['#b71c1c','#6a1b9a','🧲'],'Star-Lord':['#b71c1c','#283593','🚀'],'Green Goblin':['#2e7d32','#6a1b9a','🎃']};
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+// Put your own licensed images in public/img/<slug>.jpg (e.g. iron-man.jpg). Missing image -> colour + symbol.
+function imgOK(n,el){const i=new Image();i.onload=()=>{el.style.backgroundImage=`url(img/${slug(n)}.jpg)`;el.textContent=''};i.src=`img/${slug(n)}.jpg`}
+function card(n,body,mini){const k=CH[n]||['#333','#555','❔'];setTimeout(()=>document.querySelectorAll('.im[data-n]').forEach(el=>{if(!el.dataset.d){el.dataset.d=1;imgOK(el.dataset.n,el)}}),0);
+ return`<div class="mc" style="background:linear-gradient(135deg,${k[0]},${k[1]})"><div class="im" data-n="${esc(n)}">${k[2]}</div><div class="bd"><div class="nm">${esc(n)}</div>${body}</div></div>`}
 function pick(id){sel=sel===id?null:id;draw()}
 function board(){return`<div class="card"><h2>🏆 Leaderboard</h2>${[...S.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<div class="pl"><span>${i+1}. ${esc(p.name)}</span><b>${p.score}</b></div>`).join('')}</div>`}
 function draw(){
@@ -42,12 +50,10 @@ function draw(){
  const tabs=`<div class="row"><button class="alt" onclick="tab='game';draw()">Game</button><button class="alt" onclick="tab='board';draw()">Scores</button></div>`;
  if(tab==='board'){$.innerHTML=h+hd+tabs+board();return}
  if(S.phase==='reveal'){const R=S.result;
-  $.innerHTML=h+hd+tabs+`<div class="card big">${R.found?'✅ Loki was found!':'❌ Loki escaped!'}</div><div class="card">${R.cards.map(x=>`<div class="pl"><span>${esc(x.name)} — <b>${x.char}</b>${x.used?' ⚡':''}</span><span>+${x.pts}</span></div>`).join('')}</div>${board()}
+  $.innerHTML=h+hd+tabs+`<div class="card big">${R.found?'✅ Loki was found!':'❌ Loki escaped!'}</div><div class="mini">${R.cards.map(x=>card(x.char,`<div style="font-size:13px">${esc(x.name)}${x.used?' ⚡':''} · +${x.pts}</div>`)).join('')}</div>${board()}
   ${S.host?`<button onclick="send({t:'next'})">Next round</button>`:'<div class="mut">Waiting for host…</div>'}`;return}
  const isCA=c.name==='Captain America',canP=c.kind!=='passive'&&!c.used&&!(c.disabled&&c.name!=='Wolverine');
- $.innerHTML=h+hd+tabs+`<div class="card"><div class="big">${esc(c.name)}</div><div class="mut">${esc(c.desc)}</div><p>${esc(c.objective)}</p>
-  <b>⚡ ${esc(c.power)}</b>${c.disabled?' <span class="pill">disabled</span>':''}<div class="mut">${esc(c.text)}</div>
-  <button ${canP&&(!c.needs||sel)?'':'disabled'} onclick="send({t:'power',target:sel})">${c.kind==='passive'?'Passive':c.used?'Power used':c.needs?(sel?'Use power on selected':'Select a target below'):'Use power'}</button></div>
+ $.innerHTML=h+hd+tabs+`${card(c.name,`<div style="opacity:.85">${esc(c.desc)}</div><p>${esc(c.objective)}</p><b>⚡ ${esc(c.power)}</b>${c.disabled?' <span class="pill">disabled</span>':''}<div style="opacity:.85">${esc(c.text)}</div>`)}<div class="card"><button ${canP&&(!c.needs||sel)?'':'disabled'} onclick="send({t:'power',target:sel})">${c.kind==='passive'?'Passive':c.used?'Power used':c.needs?(sel?'Use power on selected':'Select a target below'):'Use power'}</button></div>
   ${S.clues.length?`<div class="card"><h2>🔒 Private info</h2>${S.clues.map(x=>`<div class="clue">${esc(x)}</div>`).join('')}</div>`:''}
   <div class="card"><h2>Players ${c.needs||isCA?'<span class="mut">(tap to select)</span>':''}</h2>${players(sel,true)}</div>
   ${isCA?`<button ${sel?'':'disabled'} onclick="if(confirm('Final guess — one chance only. Confirm?'))send({t:'guess',target:sel})">🔍 Final guess: ${sel?esc(S.players.find(p=>p.id===sel).name):'select a suspect'}</button>`:''}
