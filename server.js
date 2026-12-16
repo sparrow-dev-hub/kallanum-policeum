@@ -32,7 +32,7 @@ const pick=a=>a[crypto.randomInt(a.length)];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const log=(r,e)=>r.log.push({round:r.round,t:Date.now(),...e});
 const pub=(r,m)=>{r.feed.push(m);if(r.feed.length>60)r.feed.shift()};
-
+ 
 function lineup(n){const rest=shuffle(R.map(x=>x[0]).filter(x=>x!=='Captain America'&&x!=='Loki')).slice(0,n-2);return shuffle(['Captain America','Loki',...rest])}
 function startRound(r){
   const ps=[...r.players.values()],cs=lineup(ps.length);
@@ -55,7 +55,7 @@ function usePower(r,p,tid){
   let t=null;
   if(c.needs){t=r.players.get(tid);
     if(!t||(t.id===p.id&&p.char!=='Scarlet Witch'))return'Invalid target.'}
-  p.used=true;pub(r,`⚡ ${c.power} was used!`);log(r,{e:'power',by:p.id,char:p.char,target:tid||null});
+  p.used=true;pub(r,`⚡ ${p.char} uses the power`);log(r,{e:'power',by:p.id,char:p.char,target:tid||null});
   const say=m=>p.clues.push(`${c.power}: ${m}`),fail=()=>say('Your power was blocked.');
   const info=f=>{if(!hit(t,'info',p))return fail();
     if(t.char==='Loki'&&t.conceal>0){t.conceal--;return say('No clear result.')}say(f())};
@@ -99,9 +99,10 @@ function view(r,p){
    card:c&&{...c,objective:p.char==='Captain America'?'You are the INVESTIGATOR. Find the hidden target with one final guess.':p.char==='Loki'?'You are the HIDDEN TARGET. Avoid being identified.':'Help find the hidden target.',used:p.used,disabled:p.disabled},
    clues:p.clues||[],feed:r.feed,result:r.result,history:r.history}}
 function push(r){r.players.forEach(p=>p.ws&&p.ws.readyState===1&&p.ws.send(JSON.stringify(view(r,p))))}
-function chat(r,p,text){text=String(text||'').slice(0,200).trim();if(text&&r.phase==='round'||r.phase==='lobby'&&text)pub(r,`${p.name}: ${text}`)}
-
-const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+const EMO=['👍','😂','😮','🤔','🔥','😡','👀','🙏'];
+function react(r,p,e){const n=Date.now();if(!EMO.includes(e)||r.phase==='lobby'||n-(p.lastR||0)<1000)return;p.lastR=n;pub(r,`${p.name} ${e}`)}
+ 
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'};
 const srv=http.createServer((q,s)=>{const f=path.join(__dirname,'public',q.url==='/'?'index.html':path.normalize(q.url).replace(/^(\.\.[\/\\])+/,''));
   fs.readFile(f,(e,d)=>{if(e){s.writeHead(404);return s.end('Not found')}s.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'text/plain'});s.end(d)})});
 const wss=new WebSocketServer({server:srv});
@@ -131,7 +132,7 @@ wss.on('connection',ws=>{
          else{[...r.players.values()].filter(x=>!x.ws).forEach(x=>r.players.delete(x.id));startRound(r)}}break;
      case'power':e=usePower(r,p,m.target);break;
      case'guess':e=guess(r,p,m.target);break;
-     case'chat':chat(r,p,m.text);break;
+     case'react':react(r,p,m.e);break;
      case'next':if(r.host!==p.id)e='Host only.';else if(r.phase==='reveal')nextRound(r);break;
      case'cancel':if(r.host===p.id&&r.phase==='round'){r.phase='lobby';r.round--;r.players.forEach(x=>x.ready=false)}break; // round not scored
     }
@@ -140,3 +141,4 @@ wss.on('connection',ws=>{
 });
 module.exports={lineup,C,R};
 if(require.main===module)srv.listen(process.env.PORT||3000,()=>console.log('http://localhost:'+(process.env.PORT||3000)));
+ 
