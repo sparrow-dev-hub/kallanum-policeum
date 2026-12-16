@@ -55,7 +55,7 @@ function usePower(r,p,tid){
   let t=null;
   if(c.needs){t=r.players.get(tid);
     if(!t||(t.id===p.id&&p.char!=='Scarlet Witch'))return'Invalid target.'}
-  p.used=true;pub(r,`${p.name} used ${c.power}!`);log(r,{e:'power',by:p.id,char:p.char,target:tid||null});
+  p.used=true;pub(r,`⚡ ${c.power} was used!`);log(r,{e:'power',by:p.id,char:p.char,target:tid||null});
   const say=m=>p.clues.push(`${c.power}: ${m}`),fail=()=>say('Your power was blocked.');
   const info=f=>{if(!hit(t,'info',p))return fail();
     if(t.char==='Loki'&&t.conceal>0){t.conceal--;return say('No clear result.')}say(f())};
